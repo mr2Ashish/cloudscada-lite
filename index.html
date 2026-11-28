@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aryavarta CloudSCADA Lite</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root { --bg:#0b1120; --card:#1e293b; --accent:#0ea5e9; --ok:#22c55e; --warn:#f59e0b; --crit:#ef4444; --txt:#f8fafc; }
+    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--txt); padding:14px; }
+    .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+    .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; }
+    .kpi-label { font-size:12px; color:#94a3b8; text-transform:uppercase; }
+    .kpi-val { font-size:24px; font-weight:700; margin-top:4px; }
+    .badge { padding:4px 10px; border-radius:99px; font-size:12px; font-weight:700; }
+    .HEALTHY { background:#14532d; color:#86efac; }
+    .WARNING { background:#78350f; color:#fde68a; }
+    .CRITICAL { background:#7f1d1d; color:#fca5a5; }
+    input, button { width:100%; padding:12px; border-radius:10px; border:none; margin-top:8px; box-sizing:border-box; font-size:15px; }
+    input { background:#0f172a; color:#fff; border:1px solid #334155; }
+    button { background:var(--accent); color:#0b1120; font-weight:700; cursor:pointer; }
+    .bar-bg { background:#0f172a; border-radius:8px; height:12px; overflow:hidden; margin-top:8px; }
+    .bar-fill { background:var(--accent); height:100%; transition:width .4s ease; }
+    .alert-item { border-left:4px solid var(--crit); padding:8px 10px; background:#0f172a; border-radius:6px; margin-top:8px; font-size:13px; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <div id="loginBox" class="card">
+    <h2 style="margin:0 0 6px;">Aryavarta CloudSCADA Lite</h2>
+    <p style="margin:0 0 12px; color:#94a3b8; font-size:13px;">Real-Time Plant Monitor | aryavartaautomation.in</p>
+    <input id="clientId" placeholder="Client ID (e.g. CL-101)" />
+    <input id="pin" type="password" placeholder="4-Digit Executive PIN" />
+    <button onclick="login()">Connect to Plant</button>
+    <p id="errMsg" style="color:var(--crit); font-size:13px;"></p>
+  </div>
+
+  <div id="dash" class="hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <div>
+        <div id="compName" style="font-size:18px; font-weight:700;"></div>
+        <div id="lastSync" style="font-size:12px; color:#94a3b8;">Syncing...</div>
+      </div>
+      <span id="healthBadge" class="badge HEALTHY">HEALTHY</span>
+    </div>
+
+    <div class="card">
+      <div class="kpi-label">Active Batch Progress (Evaporator / Brew)</div>
+      <div style="display:flex; justify-content:space-between; align-items:baseline;">
+        <div class="kpi-val" id="batchVal">0%</div>
+        <div id="panelLabel" style="font-size:12px; color:#38bdf8;"></div>
+      </div>
+      <div class="bar-bg"><div id="batchBar" class="bar-fill" style="width:0%"></div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card"><div class="kpi-label">Flow Rate</div><div class="kpi-val" id="flowVal">--</div></div>
+      <div class="card"><div class="kpi-label">Tank Level</div><div class="kpi-val" id="tankVal">--</div></div>
+      <div class="card"><div class="kpi-label">Total Power</div><div class="kpi-val" id="kwVal">--</div></div>
+      <div class="card"><div class="kpi-label">APFC Power Factor</div><div class="kpi-val" id="pfVal">--</div></div>
+      <div class="card"><div class="kpi-label">Motor Current</div><div class="kpi-val" id="ampVal">--</div></div>
+      <div class="card"><div class="kpi-label">VFD Heatsink Temp</div><div class="kpi-val" id="tempVal">--</div></div>
+    </div>
+
+    <div class="card">
+      <div class="kpi-label" style="margin-bottom:8px;">Power Consumption Trend (kW)</div>
+      <canvas id="trendChart" height="140"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="kpi-label">Predictive Health Alerts</div>
+      <div id="alertsList"></div>
+      <button style="margin-top:12px; background:#22c55e;" onclick="callSupport()">Request Aryavarta Service Engineer</button>
+    </div>
+  </div>
+
+<script>
+const API_URL = "PASTE_YOUR_WEB_APP_URL_HERE";
+let chart, timer, creds = {};
+
+async function login() {
+  creds = { id: document.getElementById("clientId").value.trim(), pin: document.getElementById("pin").value.trim() };
+  await fetchDashboard();
+}
+
+async function fetchDashboard() {
+  const res = await fetch(`${API_URL}?client_id=${encodeURIComponent(creds.id)}&pin=${encodeURIComponent(creds.pin)}`);
+  const data = await res.json();
+  if (data.status !== "ok") {
+    document.getElementById("errMsg").textContent = data.message;
+    return;
+  }
+  document.getElementById("loginBox").classList.add("hidden");
+  document.getElementById("dash").classList.remove("hidden");
+  document.getElementById("compName").textContent = `${data.company} (${data.industry})`;
+
+  const p = data.panels[0];
+  if (p) {
+    const minsAgo = Math.round((Date.now() - new Date(p.Timestamp).getTime()) / 60000);
+    const offline = minsAgo > 5;
+    document.getElementById("panelLabel").textContent = p.Panel_ID;
+    document.getElementById("lastSync").textContent = offline ? `OFFLINE (${minsAgo} min ago)` : `Live • Updated ${minsAgo} min ago`;
+    document.getElementById("batchVal").textContent = `${p.Batch_Progress_Pct}%`;
+    document.getElementById("batchBar").style.width = `${p.Batch_Progress_Pct}%`;
+    document.getElementById("flowVal").textContent = `${p.Flow_Rate_LPH} L/h`;
+    document.getElementById("tankVal").textContent = `${p.Tank_Level_Pct}%`;
+    document.getElementById("kwVal").textContent = `${p.Total_Power_kW} kW`;
+    document.getElementById("pfVal").textContent = p.Power_Factor;
+    document.getElementById("ampVal").textContent = `${p.Motor_Amp} A`;
+    document.getElementById("tempVal").textContent = `${p.VFD_Temp_C} °C`;
+
+    const badge = document.getElementById("healthBadge");
+    badge.textContent = offline ? "GATEWAY OFFLINE" : p.Health_State;
+    badge.className = `badge ${offline ? "CRITICAL" : p.Health_State}`;
+  }
+
+  renderChart(data.history);
+  renderAlerts(data.alerts);
+  clearTimeout(timer);
+  timer = setTimeout(fetchDashboard, 30000);
+}
+
+function renderChart(history) {
+  const labels = history.map(r => new Date(r.Timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+  const values = history.map(r => Number(r.Total_Power_kW));
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById("trendChart"), {
+    type: "line",
+    data: { labels, datasets: [{ label: "kW", data: values, borderColor: "#0ea5e9", tension: 0.35, fill: false }] },
+    options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#94a3b8" } } } }
+  });
+}
+
+function renderAlerts(alerts) {
+  const box = document.getElementById("alertsList");
+  box.innerHTML = alerts.length ? alerts.map(a =>
+    `<div class="alert-item"><strong>${a.Severity} — ${a.Category}</strong><br>${a.Message}<br><small style="color:#94a3b8">${new Date(a.Timestamp).toLocaleString()}</small></div>`
+  ).join("") : `<p style="color:#86efac; font-size:13px;">All panels operating within predictive health limits.</p>`;
+}
+
+function callSupport() {
+  window.open("https://wa.me/9198XXXXXXXX?text=Urgent%20Support%20needed%20from%20Aryavarta%20CloudSCADA%20Lite", "_blank");
+}
+</script>
+</body>
+</html>
