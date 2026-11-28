@@ -3,122 +3,254 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aryavarta CloudSCADA Lite</title>
+  <title>Aryavarta CloudSCADA Lite v2.0</title>
   <link rel="manifest" href="manifest.json" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <style>
-    :root { --bg:#0b1120; --card:#1e293b; --accent:#0ea5e9; --ok:#22c55e; --warn:#f59e0b; --crit:#ef4444; --txt:#f8fafc; }
-    body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--txt); padding:14px; }
-    .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+    :root { --bg:#0b1120; --card:#1e293b; --sub:#0f172a; --accent:#0ea5e9; --ok:#22c55e; --warn:#f59e0b; --crit:#ef4444; --txt:#f8fafc; --muted:#94a3b8; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); padding:14px; max-width:720px; margin-inline:auto; }
+    .card { background:var(--card); border-radius:14px; padding:15px; margin-bottom:12px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
     .grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; }
-    .kpi-label { font-size:12px; color:#94a3b8; text-transform:uppercase; }
-    .kpi-val { font-size:24px; font-weight:700; margin-top:4px; }
-    .badge { padding:4px 10px; border-radius:99px; font-size:12px; font-weight:700; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+    .kpi-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+    .kpi-val { font-size:22px; font-weight:700; margin-top:4px; }
+    .kpi-sub { font-size:11px; color:var(--muted); margin-top:3px; }
+    .badge { padding:4px 10px; border-radius:99px; font-size:11px; font-weight:700; display:inline-block; }
     .HEALTHY { background:#14532d; color:#86efac; }
     .WARNING { background:#78350f; color:#fde68a; }
-    .CRITICAL { background:#7f1d1d; color:#fca5a5; }
-    input, button { width:100%; padding:12px; border-radius:10px; border:none; margin-top:8px; box-sizing:border-box; font-size:15px; }
-    input { background:#0f172a; color:#fff; border:1px solid #334155; }
+    .CRITICAL, .OFFLINE { background:#7f1d1d; color:#fca5a5; }
+    input, button { width:100%; padding:11px; border-radius:10px; border:none; margin-top:8px; box-sizing:border-box; font-size:14px; }
+    input { background:var(--sub); color:#fff; border:1px solid #334155; }
     button { background:var(--accent); color:#0b1120; font-weight:700; cursor:pointer; }
-    .bar-bg { background:#0f172a; border-radius:8px; height:12px; overflow:hidden; margin-top:8px; }
+    .btn-sm { width:auto; padding:6px 11px; font-size:12px; margin-top:0; border-radius:8px; }
+    .btn-ghost { background:#334155; color:#f8fafc; }
+    .btn-pdf { background:#f59e0b; color:#0b1120; }
+    .panel-strip { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:12px; }
+    .panel-pill { min-width:165px; background:var(--card); border:2px solid transparent; border-radius:12px; padding:10px; cursor:pointer; flex-shrink:0; }
+    .panel-pill.active { border-color:var(--accent); background:#172554; }
+    .dot { height:9px; width:9px; border-radius:50%; display:inline-block; margin-right:6px; }
+    .dot-HEALTHY { background:var(--ok); }
+    .dot-WARNING { background:var(--warn); }
+    .dot-CRITICAL, .dot-OFFLINE { background:var(--crit); }
+    .bar-bg { background:var(--sub); border-radius:8px; height:11px; overflow:hidden; margin-top:8px; }
     .bar-fill { background:var(--accent); height:100%; transition:width .4s ease; }
-    .alert-item { border-left:4px solid var(--crit); padding:8px 10px; background:#0f172a; border-radius:6px; margin-top:8px; font-size:13px; }
+    .alert-item { border-left:4px solid var(--crit); padding:10px; background:var(--sub); border-radius:8px; margin-top:8px; font-size:13px; }
+    .alert-ack { border-left-color:var(--ok); opacity:.85; }
+    .pf-risk { color:#fde68a; background:#78350f; padding:3px 7px; border-radius:6px; font-size:11px; display:inline-block; margin-top:5px; }
     .hidden { display:none; }
   </style>
 </head>
 <body>
-  <div id="loginBox" class="card">
-    <h2 style="margin:0 0 6px;">Aryavarta CloudSCADA Lite</h2>
-    <p style="margin:0 0 12px; color:#94a3b8; font-size:13px;">Real-Time Plant Monitor | aryavartaautomation.in</p>
+  <!-- LOGIN SCREEN -->
+  <div id="loginBox" class="card" style="margin-top:40px;">
+    <h2 style="margin:0 0 4px;">Aryavarta CloudSCADA Lite</h2>
+    <p style="margin:0 0 12px; color:var(--muted); font-size:13px;">Executive Plant Monitor • aryavartaautomation.in</p>
     <input id="clientId" placeholder="Client ID (e.g. CL-101)" />
     <input id="pin" type="password" placeholder="4-Digit Executive PIN" />
     <button onclick="login()">Connect to Plant</button>
     <p id="errMsg" style="color:var(--crit); font-size:13px;"></p>
   </div>
 
+  <!-- MAIN EXECUTIVE DASHBOARD -->
   <div id="dash" class="hidden">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
       <div>
-        <div id="compName" style="font-size:18px; font-weight:700;"></div>
-        <div id="lastSync" style="font-size:12px; color:#94a3b8;">Syncing...</div>
+        <div id="compName" style="font-size:17px; font-weight:700;"></div>
+        <div id="lastSync" style="font-size:12px; color:var(--muted);">Syncing...</div>
       </div>
-      <span id="healthBadge" class="badge HEALTHY">HEALTHY</span>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-sm btn-pdf" onclick="generateDailyPDF()">PDF Report</button>
+        <button class="btn-sm btn-ghost" onclick="logout()">Logout</button>
+      </div>
     </div>
 
-    <div class="card">
-      <div class="kpi-label">Active Batch Progress (Evaporator / Brew)</div>
-      <div style="display:flex; justify-content:space-between; align-items:baseline;">
-        <div class="kpi-val" id="batchVal">0%</div>
-        <div id="panelLabel" style="font-size:12px; color:#38bdf8;"></div>
+    <!-- PLANT-WIDE COST & LOAD OVERVIEW -->
+    <div class="card" style="background:linear-gradient(135deg,#1e293b,#0f172a); border:1px solid #334155;">
+      <div class="kpi-label" style="margin-bottom:8px;">Total Plant Live Summary</div>
+      <div class="grid-3">
+        <div>
+          <div class="kpi-label">Total Load</div>
+          <div class="kpi-val" id="plantKw" style="color:#38bdf8;">--</div>
+        </div>
+        <div>
+          <div class="kpi-label">Est. Cost / Hr</div>
+          <div class="kpi-val" id="plantCostHr" style="color:#4ade80;">--</div>
+          <div class="kpi-sub" id="plantCostShift">8h Shift: --</div>
+        </div>
+        <div>
+          <div class="kpi-label">Open Alerts</div>
+          <div class="kpi-val" id="openAlertsCount" style="color:#f87171;">0</div>
+        </div>
       </div>
+    </div>
+
+    <!-- MULTI-PANEL SWITCHER -->
+    <div class="kpi-label" style="margin:0 0 6px 2px;">Connected Panels (Tap to Inspect)</div>
+    <div id="panelStrip" class="panel-strip"></div>
+
+    <!-- SELECTED PANEL DETAILS -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="kpi-label">Active Batch Progress</div>
+          <div id="selectedPanelTitle" style="font-size:14px; font-weight:700; color:#38bdf8;">--</div>
+        </div>
+        <span id="healthBadge" class="badge HEALTHY">HEALTHY</span>
+      </div>
+      <div class="kpi-val" id="batchVal">0%</div>
       <div class="bar-bg"><div id="batchBar" class="bar-fill" style="width:0%"></div></div>
     </div>
 
     <div class="grid">
       <div class="card"><div class="kpi-label">Flow Rate</div><div class="kpi-val" id="flowVal">--</div></div>
       <div class="card"><div class="kpi-label">Tank Level</div><div class="kpi-val" id="tankVal">--</div></div>
-      <div class="card"><div class="kpi-label">Total Power</div><div class="kpi-val" id="kwVal">--</div></div>
-      <div class="card"><div class="kpi-label">APFC Power Factor</div><div class="kpi-val" id="pfVal">--</div></div>
+      <div class="card">
+        <div class="kpi-label">Panel Power</div>
+        <div class="kpi-val" id="kwVal">--</div>
+        <div class="kpi-sub" id="panelCostHr">₹-- / hr</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">APFC Power Factor</div>
+        <div class="kpi-val" id="pfVal">--</div>
+        <div id="pfRiskTag"></div>
+      </div>
       <div class="card"><div class="kpi-label">Motor Current</div><div class="kpi-val" id="ampVal">--</div></div>
       <div class="card"><div class="kpi-label">VFD Heatsink Temp</div><div class="kpi-val" id="tempVal">--</div></div>
     </div>
 
     <div class="card">
-      <div class="kpi-label" style="margin-bottom:8px;">Power Consumption Trend (kW)</div>
-      <canvas id="trendChart" height="140"></canvas>
+      <div class="kpi-label" style="margin-bottom:8px;" id="chartTitle">Panel Power Trend (kW)</div>
+      <canvas id="trendChart" height="145"></canvas>
     </div>
 
     <div class="card">
-      <div class="kpi-label">Predictive Health Alerts</div>
+      <div class="kpi-label">Predictive Health Alerts & Maintenance Audit</div>
       <div id="alertsList"></div>
       <button style="margin-top:12px; background:#22c55e;" onclick="callSupport()">Request Aryavarta Service Engineer</button>
     </div>
   </div>
 
 <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbyWQSDq-2J51AOlKGM_QHRTV9q0mmyPC3ZEcjsTvV8R1r_8Jc6DKSfyFZzv-g9Z1_eA/exec";
-let chart, timer, creds = {};
+const API_URL = "PASTE_YOUR_WEB_APP_URL_HERE";
+let chart, timer, appData = null, selectedPanelId = null, creds = {};
+
+// Auto-login if credentials saved
+window.addEventListener("DOMContentLoaded", () => {
+  const saved = localStorage.getItem("arya_scada_creds");
+  if (saved) {
+    creds = JSON.parse(saved);
+    fetchDashboard();
+  }
+});
 
 async function login() {
   creds = { id: document.getElementById("clientId").value.trim(), pin: document.getElementById("pin").value.trim() };
-  await fetchDashboard();
+  document.getElementById("errMsg").textContent = "Connecting...";
+  await fetchDashboard(true);
 }
 
-async function fetchDashboard() {
-  const res = await fetch(`${API_URL}?client_id=${encodeURIComponent(creds.id)}&pin=${encodeURIComponent(creds.pin)}`);
-  const data = await res.json();
-  if (data.status !== "ok") {
-    document.getElementById("errMsg").textContent = data.message;
-    return;
-  }
-  document.getElementById("loginBox").classList.add("hidden");
-  document.getElementById("dash").classList.remove("hidden");
-  document.getElementById("compName").textContent = `${data.company} (${data.industry})`;
-
-  const p = data.panels[0];
-  if (p) {
-    const minsAgo = Math.round((Date.now() - new Date(p.Timestamp).getTime()) / 60000);
-    const offline = minsAgo > 5;
-    document.getElementById("panelLabel").textContent = p.Panel_ID;
-    document.getElementById("lastSync").textContent = offline ? `OFFLINE (${minsAgo} min ago)` : `Live • Updated ${minsAgo} min ago`;
-    document.getElementById("batchVal").textContent = `${p.Batch_Progress_Pct}%`;
-    document.getElementById("batchBar").style.width = `${p.Batch_Progress_Pct}%`;
-    document.getElementById("flowVal").textContent = `${p.Flow_Rate_LPH} L/h`;
-    document.getElementById("tankVal").textContent = `${p.Tank_Level_Pct}%`;
-    document.getElementById("kwVal").textContent = `${p.Total_Power_kW} kW`;
-    document.getElementById("pfVal").textContent = p.Power_Factor;
-    document.getElementById("ampVal").textContent = `${p.Motor_Amp} A`;
-    document.getElementById("tempVal").textContent = `${p.VFD_Temp_C} °C`;
-
-    const badge = document.getElementById("healthBadge");
-    badge.textContent = offline ? "GATEWAY OFFLINE" : p.Health_State;
-    badge.className = `badge ${offline ? "CRITICAL" : p.Health_State}`;
-  }
-
-  renderChart(data.history);
-  renderAlerts(data.alerts);
+function logout() {
   clearTimeout(timer);
-  timer = setTimeout(fetchDashboard, 30000);
+  localStorage.removeItem("arya_scada_creds");
+  location.reload();
+}
+
+async function fetchDashboard(isManual = false) {
+  try {
+    const res = await fetch(`${API_URL}?client_id=${encodeURIComponent(creds.id)}&pin=${encodeURIComponent(creds.pin)}`);
+    const data = await res.json();
+    if (data.status !== "ok") {
+      if (isManual) document.getElementById("errMsg").textContent = data.message;
+      else logout();
+      return;
+    }
+    localStorage.setItem("arya_scada_creds", JSON.stringify(creds));
+    appData = data;
+    document.getElementById("loginBox").classList.add("hidden");
+    document.getElementById("dash").classList.remove("hidden");
+    document.getElementById("compName").textContent = `${data.company} (${data.industry})`;
+
+    if (!selectedPanelId && data.panels.length) selectedPanelId = data.panels[0].Panel_ID;
+    renderOverview();
+    renderPanelStrip();
+    renderSelectedPanel();
+    renderAlerts();
+
+    clearTimeout(timer);
+    timer = setTimeout(() => fetchDashboard(false), 30000);
+  } catch (err) {
+    document.getElementById("errMsg").textContent = "Network error. Check Apps Script URL.";
+  }
+}
+
+function getPanelState(p) {
+  const minsAgo = Math.round((Date.now() - new Date(p.Timestamp).getTime()) / 60000);
+  return { minsAgo, state: minsAgo > 10 ? "OFFLINE" : (p.Health_State || "HEALTHY") };
+}
+
+function renderOverview() {
+  const tariff = Number(appData.tariff) || 9.5;
+  const totalKw = appData.panels.reduce((sum, p) => sum + (Number(p.Total_Power_kW) || 0), 0);
+  const costHr = totalKw * tariff;
+  const openAlerts = appData.alerts.filter(a => !a.Acknowledged_By).length;
+
+  document.getElementById("plantKw").textContent = `${totalKw.toFixed(1)} kW`;
+  document.getElementById("plantCostHr").textContent = `₹${Math.round(costHr).toLocaleString("en-IN")}`;
+  document.getElementById("plantCostShift").textContent = `8h Shift: ₹${Math.round(costHr * 8).toLocaleString("en-IN")}`;
+  document.getElementById("openAlertsCount").textContent = openAlerts;
+}
+
+function renderPanelStrip() {
+  const strip = document.getElementById("panelStrip");
+  strip.innerHTML = appData.panels.map(p => {
+    const st = getPanelState(p).state;
+    const active = p.Panel_ID === selectedPanelId ? "active" : "";
+    return `<div class="panel-pill ${active}" onclick="selectPanel('${p.Panel_ID}')">
+      <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+        <span class="dot dot-${st}"></span>${p.Panel_Name}
+      </div>
+      <div style="font-size:12px; color:#94a3b8; margin-top:4px;">${p.Total_Power_kW} kW • PF ${p.Power_Factor}</div>
+    </div>`;
+  }).join("");
+}
+
+function selectPanel(id) {
+  selectedPanelId = id;
+  renderPanelStrip();
+  renderSelectedPanel();
+}
+
+function renderSelectedPanel() {
+  const p = appData.panels.find(x => x.Panel_ID === selectedPanelId) || appData.panels[0];
+  if (!p) return;
+  const tariff = Number(appData.tariff) || 9.5;
+  const { minsAgo, state } = getPanelState(p);
+
+  document.getElementById("selectedPanelTitle").textContent = `${p.Panel_Name} (${p.Panel_ID})`;
+  document.getElementById("lastSync").textContent = state === "OFFLINE"
+    ? `OFFLINE (${minsAgo} min ago)` : `Live • Synced ${minsAgo} min ago • Tariff ₹${tariff}/kWh`;
+
+  document.getElementById("batchVal").textContent = `${p.Batch_Progress_Pct}%`;
+  document.getElementById("batchBar").style.width = `${p.Batch_Progress_Pct}%`;
+  document.getElementById("flowVal").textContent = `${p.Flow_Rate_LPH} L/h`;
+  document.getElementById("tankVal").textContent = `${p.Tank_Level_Pct}%`;
+  document.getElementById("kwVal").textContent = `${p.Total_Power_kW} kW`;
+  document.getElementById("panelCostHr").textContent = `Est. ₹${Math.round(Number(p.Total_Power_kW) * tariff).toLocaleString("en-IN")} / hr`;
+  document.getElementById("pfVal").textContent = p.Power_Factor;
+  document.getElementById("pfRiskTag").innerHTML = Number(p.Power_Factor) < 0.95
+    ? `<span class="pf-risk">⚠ Utility PF Penalty Risk</span>` : `<span class="kpi-sub" style="color:#4ade80;">Optimal PF</span>`;
+  document.getElementById("ampVal").textContent = `${p.Motor_Amp} A`;
+  document.getElementById("tempVal").textContent = `${p.VFD_Temp_C} °C`;
+
+  const badge = document.getElementById("healthBadge");
+  badge.textContent = state;
+  badge.className = `badge ${state}`;
+
+  document.getElementById("chartTitle").textContent = `${p.Panel_Name} — Power Trend (kW)`;
+  const panelLogs = appData.history.filter(r => r.Panel_ID === p.Panel_ID).slice(-20);
+  renderChart(panelLogs);
 }
 
 function renderChart(history) {
@@ -127,16 +259,104 @@ function renderChart(history) {
   if (chart) chart.destroy();
   chart = new Chart(document.getElementById("trendChart"), {
     type: "line",
-    data: { labels, datasets: [{ label: "kW", data: values, borderColor: "#0ea5e9", tension: 0.35, fill: false }] },
+    data: { labels, datasets: [{ label: "kW", data: values, borderColor: "#0ea5e9", backgroundColor: "rgba(14,165,233,0.12)", tension: 0.35, fill: true }] },
     options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: "#94a3b8" } }, y: { ticks: { color: "#94a3b8" } } } }
   });
 }
 
-function renderAlerts(alerts) {
+function renderAlerts() {
   const box = document.getElementById("alertsList");
-  box.innerHTML = alerts.length ? alerts.map(a =>
-    `<div class="alert-item"><strong>${a.Severity} — ${a.Category}</strong><br>${a.Message}<br><small style="color:#94a3b8">${new Date(a.Timestamp).toLocaleString()}</small></div>`
-  ).join("") : `<p style="color:#86efac; font-size:13px;">All panels operating within predictive health limits.</p>`;
+  if (!appData.alerts.length) {
+    box.innerHTML = `<p style="color:#86efac; font-size:13px;">All panels operating within predictive health limits.</p>`;
+    return;
+  }
+  box.innerHTML = appData.alerts.map(a => {
+    const isAck = Boolean(a.Acknowledged_By);
+    return `<div class="alert-item ${isAck ? "alert-ack" : ""}">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>${a.Severity} — ${a.Category} (${a.Panel_ID})</strong>
+        ${isAck
+          ? `<span style="color:#4ade80; font-size:11px; font-weight:700;">✓ Verified</span>`
+          : `<button class="btn-sm" style="background:#f59e0b;" onclick="ackAlert('${a.Alert_ID}')">Acknowledge</button>`}
+      </div>
+      <div style="margin-top:4px;">${a.Message}</div>
+      <div style="color:#94a3b8; font-size:11px; margin-top:4px;">
+        ${new Date(a.Timestamp).toLocaleString()}
+        ${isAck ? ` • <strong>Ack by ${a.Acknowledged_By}:</strong> ${a.Ack_Note_Time || ""}` : ""}
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function ackAlert(alertId) {
+  const ackBy = prompt("Enter Your Name / Role (e.g. Plant Engineer):");
+  if (!ackBy) return;
+  const note = prompt("Action Taken (e.g. Cleaned VFD filter / Reset breaker):") || "Inspected";
+  const url = `${API_URL}?action=ack&client_id=${encodeURIComponent(creds.id)}&pin=${encodeURIComponent(creds.pin)}&alert_id=${encodeURIComponent(alertId)}&ack_by=${encodeURIComponent(ackBy)}&note=${encodeURIComponent(note)}`;
+  const res = await fetch(url);
+  const out = await res.json();
+  if (out.status === "ok") fetchDashboard(false);
+  else alert(out.message);
+}
+
+// 1-CLICK BRANDED DAILY PDF REPORT
+function generateDailyPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const tariff = Number(appData.tariff) || 9.5;
+  const nowStr = new Date().toLocaleString("en-IN");
+
+  // Branded Header Banner
+  doc.setFillColor(11, 17, 32);
+  doc.rect(0, 0, 210, 30, "F");
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(16);
+  doc.text("ARYAVARTA AUTOMATION", 14, 14);
+  doc.setFontSize(10);
+  doc.setTextColor(56, 189, 248);
+  doc.text("Aryavarta CloudSCADA Lite — Executive Plant Performance Report", 14, 22);
+  doc.setTextColor(200, 200, 200);
+  doc.text("www.aryavartaautomation.in", 150, 14);
+
+  // Client Metadata
+  doc.setTextColor(20, 20, 20);
+  doc.setFontSize(10);
+  doc.text(`Client: ${appData.company} (${appData.industry})`, 14, 40);
+  doc.text(`Generated: ${nowStr}   |   Electricity Tariff: Rs. ${tariff}/kWh`, 14, 46);
+
+  // Panels Summary Table
+  const panelRows = appData.panels.map(p => [
+    p.Panel_Name, getPanelState(p).state, `${p.Batch_Progress_Pct}%`,
+    `${p.Total_Power_kW} kW`, `Rs. ${Math.round(Number(p.Total_Power_kW) * tariff)}/hr`,
+    p.Power_Factor, `${p.Motor_Amp} A`, `${p.VFD_Temp_C} C`
+  ]);
+  doc.autoTable({
+    startY: 52,
+    head: [["Panel", "Status", "Batch", "Power", "Est. Cost", "PF", "Motor", "VFD Temp"]],
+    body: panelRows,
+    headStyles: { fillColor: [14, 165, 233] },
+    styles: { fontSize: 8.5 }
+  });
+
+  // Alerts & Maintenance Audit Table
+  const alertRows = appData.alerts.slice(0, 10).map(a => [
+    new Date(a.Timestamp).toLocaleString("en-IN"),
+    a.Panel_ID, a.Category, a.Severity,
+    a.Acknowledged_By ? `${a.Acknowledged_By} (${a.Ack_Note_Time || ""})` : "PENDING"
+  ]);
+  doc.text("Predictive Health Alerts & Maintenance Audit Trail", 14, doc.lastAutoTable.finalY + 12);
+  doc.autoTable({
+    startY: doc.lastAutoTable.finalY + 16,
+    head: [["Timestamp", "Panel", "Category", "Severity", "Acknowledgment Audit"]],
+    body: alertRows.length ? alertRows : [["-", "-", "No active alarms", "OK", "-"]],
+    headStyles: { fillColor: [30, 41, 59] },
+    styles: { fontSize: 8 }
+  });
+
+  doc.setFontSize(8);
+  doc.setTextColor(120, 120, 120);
+  doc.text("Generated automatically by Aryavarta CloudSCADA Lite | Preventive AMC & IIoT Support", 14, 286);
+  doc.save(`Aryavarta_Plant_Report_${appData.company.replace(/\s+/g, "_")}.pdf`);
 }
 
 function callSupport() {
