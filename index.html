@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Aryavarta CloudSCADA Lite v2.5</title>
+  <title>Aryavarta CloudSCADA Lite v3.0</title>
   <link rel="manifest" href="manifest.json" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -19,9 +19,12 @@
     .kpi-val { font-size:21px; font-weight:700; margin-top:4px; }
     .kpi-sub { font-size:11px; color:var(--muted); margin-top:3px; }
     .badge { padding:4px 9px; border-radius:99px; font-size:11px; font-weight:700; display:inline-block; }
-    .HEALTHY, .ACTIVE { background:#14532d; color:#86efac; }
-    .WARNING, .EXPIRING { background:#78350f; color:#fde68a; }
-    .CRITICAL, .OFFLINE, .EXPIRED { background:#7f1d1d; color:#fca5a5; }
+    .HEALTHY, .ACTIVE, .PASS { background:#14532d; color:#86efac; }
+    .WARNING, .EXPIRING, .CIP_ACTIVE { background:#78350f; color:#fde68a; }
+    .CRITICAL, .OFFLINE, .EXPIRED, .SENSOR_FAULT { background:#7f1d1d; color:#fca5a5; }
+    .ROLE-MD { background:#312e81; color:#c7d2fe; }
+    .ROLE-ENGINEER { background:#064e3b; color:#6ee7b7; }
+    .ROLE-ADMIN { background:#0c4a6e; color:#7dd3fc; }
     input, button { width:100%; padding:11px; border-radius:10px; border:none; margin-top:8px; box-sizing:border-box; font-size:14px; }
     input { background:var(--sub); color:#fff; border:1px solid #334155; }
     button { background:var(--accent); color:#0b1120; font-weight:700; cursor:pointer; }
@@ -39,29 +42,31 @@
     .dot-HEALTHY { background:var(--ok); }
     .dot-WARNING { background:var(--warn); }
     .dot-CRITICAL, .dot-OFFLINE { background:var(--crit); }
-    .bar-bg { background:var(--sub); border-radius:8px; height:11px; overflow:hidden; margin-top:8px; }
+    .bar-bg { background:var(--sub); border-radius:8px; height:10px; overflow:hidden; margin-top:7px; }
     .bar-fill { background:var(--accent); height:100%; transition:width .4s ease; }
     .alert-item { border-left:4px solid var(--crit); padding:10px; background:var(--sub); border-radius:8px; margin-top:8px; font-size:13px; }
     .alert-ack { border-left-color:var(--ok); opacity:.85; }
-    .pf-risk { color:#fde68a; background:#78350f; padding:3px 7px; border-radius:6px; font-size:11px; display:inline-block; margin-top:5px; }
+    .sensor-banner { background:#7f1d1d; border:1px solid #ef4444; color:#fecaca; border-radius:10px; padding:10px 12px; margin-bottom:12px; font-size:13px; font-weight:600; }
     .admin-banner { background:#172554; border:1px solid #38bdf8; border-radius:10px; padding:10px 12px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; font-size:13px; }
+    .pf-risk { color:#fde68a; background:#78350f; padding:3px 7px; border-radius:6px; font-size:11px; display:inline-block; margin-top:5px; }
     .mini-chip { display:inline-flex; align-items:center; background:var(--sub); border:1px solid #334155; padding:4px 8px; border-radius:8px; font-size:11px; margin:4px 4px 0 0; }
+    .log-row { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--sub); border-radius:8px; margin-top:6px; font-size:12px; gap:8px; }
     .hidden { display:none; }
     @media (max-width:480px) { .grid-4 { grid-template-columns:repeat(2, 1fr); } }
   </style>
 </head>
 <body>
-  <!-- LOGIN SCREEN -->
+  <!-- SECURE TOKEN LOGIN SCREEN -->
   <div id="loginBox" class="card" style="margin-top:36px;">
     <h2 style="margin:0 0 4px;">Aryavarta CloudSCADA Lite</h2>
-    <p style="margin:0 0 12px; color:var(--muted); font-size:13px;">Executive Plant Monitor • aryavartaautomation.in</p>
+    <p style="margin:0 0 12px; color:var(--muted); font-size:13px;">Secure Token Auth • MD / Engineer / Admin Roles</p>
     <input id="clientId" placeholder="Client ID (e.g. CL-101 or ARYA-ADMIN)" />
-    <input id="pin" type="password" placeholder="Access PIN" />
-    <button onclick="login()">Connect</button>
+    <input id="pin" type="password" placeholder="MD PIN / Engineer PIN / Admin PIN" />
+    <button onclick="login()">Secure Sign In</button>
     <p id="errMsg" style="color:var(--crit); font-size:13px;"></p>
   </div>
 
-  <!-- ARYAVARTA MASTER COMMAND CENTER (INTERNAL ADMIN VIEW) -->
+  <!-- ARYAVARTA MASTER COMMAND CENTER (ADMIN) -->
   <div id="adminView" class="hidden">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
       <div>
@@ -74,8 +79,8 @@
     <div class="card" style="background:linear-gradient(135deg,#1e293b,#0f172a); border:1px solid #334155;">
       <div class="grid-4">
         <div><div class="kpi-label">Clients</div><div class="kpi-val" id="admClients">0</div></div>
-        <div><div class="kpi-label">Healthy Panels</div><div class="kpi-val" id="admHealthy" style="color:#4ade80;">0</div></div>
-        <div><div class="kpi-label">Fault / Offline</div><div class="kpi-val" id="admIssues" style="color:#f87171;">0</div></div>
+        <div><div class="kpi-label">Healthy</div><div class="kpi-val" id="admHealthy" style="color:#4ade80;">0</div></div>
+        <div><div class="kpi-label">Fault/Offline</div><div class="kpi-val" id="admIssues" style="color:#f87171;">0</div></div>
         <div><div class="kpi-label">Renewals Due</div><div class="kpi-val" id="admExpiring" style="color:#fbbf24;">0</div></div>
       </div>
     </div>
@@ -89,16 +94,19 @@
     </div>
   </div>
 
-  <!-- CLIENT EXECUTIVE DASHBOARD -->
+  <!-- CLIENT EXECUTIVE / ENGINEER DASHBOARD -->
   <div id="dash" class="hidden">
     <div id="adminInspectBar" class="admin-banner hidden">
       <span><strong>Admin Inspect Mode:</strong> Viewing client plant live</span>
       <button class="btn-sm" onclick="exitInspectMode()">← Back to Master Admin</button>
     </div>
 
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
       <div>
-        <div id="compName" style="font-size:17px; font-weight:700;"></div>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span id="compName" style="font-size:17px; font-weight:700;"></span>
+          <span id="roleBadge" class="badge ROLE-MD">MD</span>
+        </div>
         <div id="lastSync" style="font-size:12px; color:var(--muted);">Syncing...</div>
       </div>
       <div style="display:flex; gap:6px;">
@@ -107,7 +115,12 @@
       </div>
     </div>
 
-    <!-- PLANT-WIDE LIVE & ACTUAL PERIOD SUMMARY -->
+    <!-- SENSOR FAULT QUALITY WARNING BANNER -->
+    <div id="sensorFaultBanner" class="sensor-banner hidden">
+      ⚠ SENSOR / RS485 FAULT DETECTED on selected panel — live readings may be unreliable. Check meter power & RS485 A+/B- wiring.
+    </div>
+
+    <!-- PLANT-WIDE SUMMARY -->
     <div class="card" style="background:linear-gradient(135deg,#1e293b,#0f172a); border:1px solid #334155;">
       <div class="kpi-label" style="margin-bottom:8px;">Plant Summary (<span id="rangeLabelTop">8 Hr Shift</span>)</div>
       <div class="grid-3">
@@ -133,19 +146,23 @@
     <div class="kpi-label" style="margin:0 0 6px 2px;">Connected Panels (Tap to Inspect)</div>
     <div id="panelStrip" class="panel-strip"></div>
 
-    <!-- SELECTED PANEL DETAILS -->
+    <!-- BATCH + CIP STATUS + QUALITY -->
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
         <div>
-          <div class="kpi-label">Active Batch Progress</div>
+          <div class="kpi-label">Active Batch • <span id="batchIdLbl">--</span></div>
           <div id="selectedPanelTitle" style="font-size:14px; font-weight:700; color:#38bdf8;">--</div>
         </div>
-        <span id="healthBadge" class="badge HEALTHY">HEALTHY</span>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <span id="cipBadge" class="badge ACTIVE">PRODUCTION</span>
+          <span id="healthBadge" class="badge HEALTHY">HEALTHY</span>
+        </div>
       </div>
       <div class="kpi-val" id="batchVal">0%</div>
       <div class="bar-bg"><div id="batchBar" class="bar-fill" style="width:0%"></div></div>
     </div>
 
+    <!-- LIVE TELEMETRY GRID -->
     <div class="grid">
       <div class="card"><div class="kpi-label">Flow Rate</div><div class="kpi-val" id="flowVal">--</div></div>
       <div class="card"><div class="kpi-label">Tank Level</div><div class="kpi-val" id="tankVal">--</div></div>
@@ -163,7 +180,22 @@
       <div class="card"><div class="kpi-label">VFD Heatsink Temp</div><div class="kpi-val" id="tempVal">--</div></div>
     </div>
 
-    <!-- CHART + TIME-RANGE SWITCHER + CSV EXPORT -->
+    <!-- MOTOR RUN-HOURS & PREVENTIVE MAINTENANCE CARD -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div>
+          <div class="kpi-label">Motor Run-Hours & Preventive Maintenance</div>
+          <div style="font-size:15px; font-weight:700; margin-top:3px;">
+            <span id="runHrsVal">0</span> / <span id="serviceLimitVal">500</span> hrs
+            <span id="lastServiceLbl" style="font-size:11px; color:var(--muted); font-weight:400;">(Last: -)</span>
+          </div>
+        </div>
+        <button id="btnResetService" class="btn-sm btn-ghost hidden" onclick="resetService()">Log Service Done</button>
+      </div>
+      <div class="bar-bg"><div id="pmBar" class="bar-fill" style="width:0%; background:#22c55e;"></div></div>
+    </div>
+
+    <!-- CHART + TIME-RANGE SWITCHER + CSV -->
     <div class="card">
       <div class="range-bar">
         <div style="display:flex; gap:6px;">
@@ -183,9 +215,18 @@
       <canvas id="trendChart" height="145"></canvas>
     </div>
 
-    <!-- ALERTS & SERVICE -->
+    <!-- BATCH TRACEABILITY & CIP CYCLES LOG -->
     <div class="card">
-      <div class="kpi-label">Predictive Health Alerts & Maintenance Audit</div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <div class="kpi-label">Batch Traceability & CIP Audit Log</div>
+        <button id="btnLogCip" class="btn-sm hidden" onclick="logCipPrompt()">+ Log CIP / Batch</button>
+      </div>
+      <div id="batchCipList"></div>
+    </div>
+
+    <!-- TIERED ALERTS & MAINTENANCE AUDIT -->
+    <div class="card">
+      <div class="kpi-label">Predictive Health Alerts & Tiered Escalation Audit</div>
       <div id="alertsList"></div>
       <button style="margin-top:12px;" class="btn-wa" onclick="callSupport()">Request Aryavarta Service Engineer</button>
     </div>
@@ -193,58 +234,66 @@
 
 <script>
 const API_URL = "https://script.google.com/macros/s/AKfycbyWQSDq-2J51AOlKGM_QHRTV9q0mmyPC3ZEcjsTvV8R1r_8Jc6DKSfyFZzv-g9Z1_eA/exec";
-let chart, timer, appData = null, selectedPanelId = null, currentRange = 8, inspectTarget = null, creds = {};
+let chart, timer, appData = null, selectedPanelId = null, currentRange = 8, inspectTarget = null, session = {};
 
 window.addEventListener("DOMContentLoaded", () => {
-  const saved = localStorage.getItem("arya_scada_creds");
-  if (saved) { creds = JSON.parse(saved); fetchData(); }
+  const saved = localStorage.getItem("arya_scada_session");
+  if (saved) { session = JSON.parse(saved); fetchData(); }
 });
 
+// SECURE POST LOGIN (No raw PIN in URLs or localStorage)
 async function login() {
-  creds = { id: document.getElementById("clientId").value.trim(), pin: document.getElementById("pin").value.trim() };
-  inspectTarget = null;
-  document.getElementById("errMsg").textContent = "Connecting...";
-  await fetchData(true);
+  const client_id = document.getElementById("clientId").value.trim();
+  const pin = document.getElementById("pin").value.trim();
+  document.getElementById("errMsg").textContent = "Authenticating...";
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "login", client_id, pin })
+    });
+    const out = await res.json();
+    if (out.status !== "ok") {
+      document.getElementById("errMsg").textContent = out.message || "Login failed";
+      return;
+    }
+    session = { token: out.token, role: out.role };
+    localStorage.setItem("arya_scada_session", JSON.stringify(session));
+    inspectTarget = null;
+    await fetchData();
+  } catch (err) {
+    document.getElementById("errMsg").textContent = "Network error. Verify Apps Script Web App URL.";
+  }
 }
 
 function logout() {
   clearTimeout(timer);
-  localStorage.removeItem("arya_scada_creds");
+  localStorage.removeItem("arya_scada_session");
   location.reload();
 }
 
 function setRange(hrs) {
   currentRange = hrs;
   [1, 8, 24].forEach(h => document.getElementById("btnR" + h).classList.toggle("active", h === hrs));
-  fetchData(false);
+  fetchData();
 }
 
-function inspectClient(cid) {
-  inspectTarget = cid;
-  selectedPanelId = null;
-  fetchData(false);
-}
+function inspectClient(cid) { inspectTarget = cid; selectedPanelId = null; fetchData(); }
+function exitInspectMode() { inspectTarget = null; selectedPanelId = null; fetchData(); }
 
-function exitInspectMode() {
-  inspectTarget = null;
-  selectedPanelId = null;
-  fetchData(false);
-}
-
-async function fetchData(isManual = false) {
+async function fetchData() {
   try {
-    let url = `${API_URL}?client_id=${encodeURIComponent(creds.id)}&pin=${encodeURIComponent(creds.pin)}&range_hours=${currentRange}`;
-    if (inspectTarget) url += `&action=admin_inspect&target_client=${encodeURIComponent(inspectTarget)}`;
+    let url = `${API_URL}?token=${encodeURIComponent(session.token)}&range_hours=${currentRange}`;
+    if (inspectTarget) url += `&target_client=${encodeURIComponent(inspectTarget)}`;
 
     const res = await fetch(url);
     const data = await res.json();
-    if (data.status !== "ok") {
-      if (isManual) document.getElementById("errMsg").textContent = data.message;
-      else logout();
+    if (data.status === "unauthorized" || data.status === "expired") {
+      alert(data.message);
+      logout();
       return;
     }
+    if (data.status !== "ok") return;
 
-    localStorage.setItem("arya_scada_creds", JSON.stringify(creds));
     appData = data;
     document.getElementById("loginBox").classList.add("hidden");
 
@@ -257,21 +306,32 @@ async function fetchData(isManual = false) {
       document.getElementById("dash").classList.remove("hidden");
       document.getElementById("adminInspectBar").classList.toggle("hidden", data.mode !== "admin_inspect");
       document.getElementById("compName").textContent = `${data.company} (${data.industry})`;
+
+      const rb = document.getElementById("roleBadge");
+      const roleLabels = { MD: "MD • Read-Only", ENGINEER: "ENGINEER • Ops", ADMIN: "ARYA ADMIN" };
+      rb.textContent = roleLabels[data.role] || data.role;
+      rb.className = `badge ROLE-${data.role}`;
+
+      const canOperate = data.role === "ENGINEER" || data.role === "ADMIN";
+      document.getElementById("btnResetService").classList.toggle("hidden", !canOperate);
+      document.getElementById("btnLogCip").classList.toggle("hidden", !canOperate);
+
       if (!selectedPanelId && data.panels.length) selectedPanelId = data.panels[0].Panel_ID;
       renderOverview();
       renderPanelStrip();
       renderSelectedPanel();
-      renderAlerts();
+      renderBatchCipLogs();
+      renderAlerts(canOperate);
     }
 
     clearTimeout(timer);
-    timer = setTimeout(() => fetchData(false), 30000);
+    timer = setTimeout(fetchData, 30000);
   } catch (err) {
-    document.getElementById("errMsg").textContent = "Network error. Check Apps Script URL.";
+    document.getElementById("errMsg").textContent = "Connection error.";
   }
 }
 
-// ===== MASTER ADMIN VIEW RENDERER =====
+// ===== MASTER ADMIN VIEW =====
 function renderAdminView() {
   const s = appData.summary;
   document.getElementById("adminSync").textContent = `Updated ${new Date().toLocaleTimeString()} • Auto-refreshes every 30s`;
@@ -284,8 +344,7 @@ function renderAdminView() {
     const chips = c.panels.length ? c.panels.map(p =>
       `<span class="mini-chip"><span class="dot dot-${p.state}"></span>${p.panel_name} (${p.kw} kW)</span>`
     ).join("") : `<span class="kpi-sub">No telemetry received yet</span>`;
-
-    const waMsg = encodeURIComponent(`Hello ${c.company} Team, this is Aryavarta Automation checking in regarding your CloudSCADA Lite panels.`);
+    const waMsg = encodeURIComponent(`Hello ${c.company} Team, this is Aryavarta Automation checking in on your CloudSCADA Lite panels.`);
     return `<div class="card">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
         <div>
@@ -311,7 +370,7 @@ function renderAdminView() {
   ).join("") : `<p style="color:#86efac; font-size:13px;">Zero unacknowledged alarms across all factories.</p>`;
 }
 
-// ===== CLIENT VIEW RENDERERS =====
+// ===== CLIENT VIEWS =====
 function getPanelState(p) {
   const minsAgo = Math.round((Date.now() - new Date(p.Timestamp).getTime()) / 60000);
   return { minsAgo, state: minsAgo > 10 ? "OFFLINE" : (p.Health_State || "HEALTHY") };
@@ -336,20 +395,17 @@ function renderPanelStrip() {
   document.getElementById("panelStrip").innerHTML = appData.panels.map(p => {
     const st = getPanelState(p).state;
     const active = p.Panel_ID === selectedPanelId ? "active" : "";
+    const sfTag = p.Data_Quality !== "GOOD" ? " ⚠" : "";
     return `<div class="panel-pill ${active}" onclick="selectPanel('${p.Panel_ID}')">
       <div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-        <span class="dot dot-${st}"></span>${p.Panel_Name}
+        <span class="dot dot-${st}"></span>${p.Panel_Name}${sfTag}
       </div>
       <div style="font-size:12px; color:#94a3b8; margin-top:4px;">${p.Total_Power_kW} kW • PF ${p.Power_Factor}</div>
     </div>`;
   }).join("");
 }
 
-function selectPanel(id) {
-  selectedPanelId = id;
-  renderPanelStrip();
-  renderSelectedPanel();
-}
+function selectPanel(id) { selectedPanelId = id; renderPanelStrip(); renderSelectedPanel(); }
 
 function renderSelectedPanel() {
   const p = appData.panels.find(x => x.Panel_ID === selectedPanelId) || appData.panels[0];
@@ -358,9 +414,15 @@ function renderSelectedPanel() {
   const { minsAgo, state } = getPanelState(p);
   const pm = (appData.panel_metrics && appData.panel_metrics[p.Panel_ID]) || { kwh: 0, costRs: 0, peakKw: 0, minPf: 0 };
 
+  document.getElementById("sensorFaultBanner").classList.toggle("hidden", p.Data_Quality === "GOOD");
   document.getElementById("selectedPanelTitle").textContent = `${p.Panel_Name} (${p.Panel_ID})`;
+  document.getElementById("batchIdLbl").textContent = p.Batch_ID || "AUTO-BATCH";
   document.getElementById("lastSync").textContent = state === "OFFLINE"
     ? `OFFLINE (${minsAgo} min ago)` : `Live • Synced ${minsAgo} min ago • ₹${tariff}/kWh`;
+
+  const cipB = document.getElementById("cipBadge");
+  cipB.textContent = p.CIP_Status || "PRODUCTION";
+  cipB.className = `badge ${p.CIP_Status === "CIP_ACTIVE" ? "CIP_ACTIVE" : "ACTIVE"}`;
 
   document.getElementById("batchVal").textContent = `${p.Batch_Progress_Pct}%`;
   document.getElementById("batchBar").style.width = `${p.Batch_Progress_Pct}%`;
@@ -374,18 +436,28 @@ function renderSelectedPanel() {
   document.getElementById("ampVal").textContent = `${p.Motor_Amp} A`;
   document.getElementById("tempVal").textContent = `${p.VFD_Temp_C} °C`;
 
+  // Motor Run-Hours & PM Progress Bar
+  const runHrs = Number(p.Motor_Run_Hours) || 0;
+  const limitHrs = Number(p.Service_Interval_Hrs) || 500;
+  const pct = Math.min(Math.round((runHrs / limitHrs) * 100), 100);
+  document.getElementById("runHrsVal").textContent = runHrs.toFixed(1);
+  document.getElementById("serviceLimitVal").textContent = limitHrs;
+  document.getElementById("lastServiceLbl").textContent = `(Last: ${p.Last_Service_Date || "-"})`;
+  const pmBar = document.getElementById("pmBar");
+  pmBar.style.width = `${pct}%`;
+  pmBar.style.background = pct >= 90 ? "#ef4444" : (pct >= 75 ? "#f59e0b" : "#22c55e");
+
   document.getElementById("mKwh").textContent = `${pm.kwh} kWh`;
   document.getElementById("mCost").textContent = `₹${Number(pm.costRs).toLocaleString("en-IN")}`;
   document.getElementById("mPeak").textContent = `${pm.peakKw} kW`;
   document.getElementById("mPf").textContent = pm.minPf || "--";
 
   const badge = document.getElementById("healthBadge");
-  badge.textContent = state;
-  badge.className = `badge ${state}`;
+  badge.textContent = p.Data_Quality !== "GOOD" ? "SENSOR FAULT" : state;
+  badge.className = `badge ${p.Data_Quality !== "GOOD" ? "SENSOR_FAULT" : state}`;
 
   document.getElementById("chartTitle").textContent = `${p.Panel_Name} — Power Trend (${currentRange}h)`;
-  const panelLogs = appData.history.filter(r => r.Panel_ID === p.Panel_ID);
-  renderChart(panelLogs);
+  renderChart(appData.history.filter(r => r.Panel_ID === p.Panel_ID));
 }
 
 function renderChart(history) {
@@ -399,7 +471,25 @@ function renderChart(history) {
   });
 }
 
-function renderAlerts() {
+function renderBatchCipLogs() {
+  const box = document.getElementById("batchCipList");
+  const logs = appData.batch_cip_logs || [];
+  if (!logs.length) {
+    box.innerHTML = `<p style="color:var(--muted); font-size:12px; margin:4px 0;">No completed batches or CIP cycles logged yet.</p>`;
+    return;
+  }
+  box.innerHTML = logs.slice(0, 8).map(l =>
+    `<div class="log-row">
+      <div>
+        <strong>${l.Record_Type} • ${l.Batch_Code}</strong> (${l.Panel_ID})<br>
+        <span style="color:var(--muted);">${new Date(l.Timestamp).toLocaleString()} • ${l.Duration_Min} min • ${l.Peak_Temp_C}°C • ${l.Operator_Note || ""}</span>
+      </div>
+      <span class="badge ${l.Status === "PASS" ? "PASS" : "WARNING"}">${l.Status || "PASS"}</span>
+    </div>`
+  ).join("");
+}
+
+function renderAlerts(canOperate) {
   const box = document.getElementById("alertsList");
   if (!appData.alerts.length) {
     box.innerHTML = `<p style="color:#86efac; font-size:13px;">All panels operating within predictive health limits.</p>`;
@@ -407,12 +497,16 @@ function renderAlerts() {
   }
   box.innerHTML = appData.alerts.map(a => {
     const isAck = Boolean(a.Acknowledged_By);
+    const isEsc = String(a.Escalated_To_MD || "").toUpperCase() === "YES";
+    let rightTag = "";
+    if (isAck) rightTag = `<span style="color:#4ade80; font-size:11px; font-weight:700;">✓ Verified</span>`;
+    else if (canOperate) rightTag = `<button class="btn-sm" style="background:#f59e0b;" onclick="ackAlert('${a.Alert_ID}')">Acknowledge</button>`;
+    else rightTag = `<span style="color:#fbbf24; font-size:11px;">Pending Engineer</span>`;
+
     return `<div class="alert-item ${isAck ? "alert-ack" : ""}">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <strong>${a.Severity} — ${a.Category} (${a.Panel_ID})</strong>
-        ${isAck
-          ? `<span style="color:#4ade80; font-size:11px; font-weight:700;">✓ Verified</span>`
-          : `<button class="btn-sm" style="background:#f59e0b;" onclick="ackAlert('${a.Alert_ID}')">Acknowledge</button>`}
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+        <strong>${a.Severity} — ${a.Category} (${a.Panel_ID}) ${isEsc ? '<span class="badge CRITICAL">ESCALATED TO MD</span>' : ""}</strong>
+        ${rightTag}
       </div>
       <div style="margin-top:4px;">${a.Message}</div>
       <div style="color:#94a3b8; font-size:11px; margin-top:4px;">
@@ -423,32 +517,55 @@ function renderAlerts() {
   }).join("");
 }
 
+// ===== ENGINEER / ADMIN ACTIONS =====
 async function ackAlert(alertId) {
   const ackBy = prompt("Enter Your Name / Role:");
   if (!ackBy) return;
   const note = prompt("Action Taken:") || "Inspected";
-  let url = `${API_URL}?action=ack&client_id=${encodeURIComponent(creds.id)}&pin=${encodeURIComponent(creds.pin)}&alert_id=${encodeURIComponent(alertId)}&ack_by=${encodeURIComponent(ackBy)}&note=${encodeURIComponent(note)}`;
+  let url = `${API_URL}?action=ack&token=${encodeURIComponent(session.token)}&alert_id=${encodeURIComponent(alertId)}&ack_by=${encodeURIComponent(ackBy)}&note=${encodeURIComponent(note)}`;
   if (inspectTarget) url += `&target_client=${encodeURIComponent(inspectTarget)}`;
-  const res = await fetch(url);
-  const out = await res.json();
-  if (out.status === "ok") fetchData(false);
-  else alert(out.message);
+  const out = await (await fetch(url)).json();
+  if (out.status === "ok") fetchData(); else alert(out.message);
 }
 
-// EXPORT SELECTED PANEL TIME-WINDOW LOGS AS CSV
+async function logCipPrompt() {
+  const type = prompt("Record Type (CIP_CYCLE or BATCH_COMPLETE):", "CIP_CYCLE");
+  if (!type) return;
+  const code = prompt("Batch / CIP Code (e.g. CIP-EVAP-01):", "CIP-" + new Date().getDate());
+  if (!code) return;
+  const dur = prompt("Duration (minutes):", "45") || "45";
+  const temp = prompt("Peak Temp (°C):", "82") || "82";
+  const by = prompt("Operator / Engineer Name:") || "Engineer";
+  const note = prompt("Notes (e.g. Caustic + Acid wash passed):", "Sanitization verified") || "Verified";
+
+  let url = `${API_URL}?action=log_cip&token=${encodeURIComponent(session.token)}&panel_id=${encodeURIComponent(selectedPanelId)}&record_type=${encodeURIComponent(type)}&batch_code=${encodeURIComponent(code)}&duration_min=${encodeURIComponent(dur)}&peak_temp=${encodeURIComponent(temp)}&by=${encodeURIComponent(by)}&note=${encodeURIComponent(note)}&result=PASS`;
+  if (inspectTarget) url += `&target_client=${encodeURIComponent(inspectTarget)}`;
+  const out = await (await fetch(url)).json();
+  if (out.status === "ok") fetchData(); else alert(out.message);
+}
+
+async function resetService() {
+  if (!confirm(`Confirm preventive servicing done for ${selectedPanelId}? This resets Motor Run-Hours to 0.`)) return;
+  const by = prompt("Serviced By (Engineer Name):");
+  if (!by) return;
+  const note = prompt("Work Done (e.g. Bearing greasing & contactor tightening):", "PM completed") || "PM completed";
+  let url = `${API_URL}?action=reset_service&token=${encodeURIComponent(session.token)}&panel_id=${encodeURIComponent(selectedPanelId)}&by=${encodeURIComponent(by)}&note=${encodeURIComponent(note)}`;
+  if (inspectTarget) url += `&target_client=${encodeURIComponent(inspectTarget)}`;
+  const out = await (await fetch(url)).json();
+  if (out.status === "ok") fetchData(); else alert(out.message);
+}
+
 function exportCSV() {
   const rows = appData.history.filter(r => r.Panel_ID === selectedPanelId);
   if (!rows.length) { alert("No readings in selected time range."); return; }
   const cols = ["Timestamp", "Panel_ID", "Batch_Progress_Pct", "Flow_Rate_LPH", "Tank_Level_Pct", "Total_Power_kW", "Power_Factor", "Motor_Amp", "VFD_Temp_C"];
   const csv = [cols.join(",")].concat(rows.map(r => cols.map(c => `"${r[c] ?? ""}"`).join(","))).join("\n");
-  const blob = new Blob([csv], { type: "text/csv" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   a.download = `${selectedPanelId}_${currentRange}h_telemetry.csv`;
   a.click();
 }
 
-// 1-CLICK BRANDED PDF REPORT (INCLUDES ACTUAL PERIOD kWh & COST)
 function generateDailyPDF() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
@@ -457,53 +574,57 @@ function generateDailyPDF() {
 
   doc.setFillColor(11, 17, 32);
   doc.rect(0, 0, 210, 30, "F");
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(16);
+  doc.setTextColor(255, 255, 255); doc.setFontSize(16);
   doc.text("ARYAVARTA AUTOMATION", 14, 14);
-  doc.setFontSize(10);
-  doc.setTextColor(56, 189, 248);
-  doc.text(`Aryavarta CloudSCADA Lite — ${currentRange}-Hour Plant Performance Report`, 14, 22);
+  doc.setFontSize(10); doc.setTextColor(56, 189, 248);
+  doc.text(`Aryavarta CloudSCADA Lite v3.0 — ${currentRange}h Audit & Performance Report`, 14, 22);
   doc.setTextColor(200, 200, 200);
   doc.text("www.aryavartaautomation.in", 150, 14);
 
-  doc.setTextColor(20, 20, 20);
-  doc.setFontSize(10);
-  doc.text(`Client: ${appData.company} (${appData.industry})   |   Tariff: Rs. ${tariff}/kWh`, 14, 39);
-  doc.text(`Generated: ${new Date().toLocaleString("en-IN")}   |   Period Energy: ${pmAll.kwh} kWh (Est. Rs. ${pmAll.costRs})   |   Peak: ${pmAll.peakKw} kW`, 14, 45);
+  doc.setTextColor(20, 20, 20); doc.setFontSize(9.5);
+  doc.text(`Client: ${appData.company} (${appData.industry})   |   Tariff: Rs. ${tariff}/kWh`, 14, 38);
+  doc.text(`Generated: ${new Date().toLocaleString("en-IN")}   |   Energy: ${pmAll.kwh} kWh (Rs. ${pmAll.costRs})   |   Peak: ${pmAll.peakKw} kW`, 14, 44);
 
   const panelRows = appData.panels.map(p => {
-    const pm = (appData.panel_metrics && appData.panel_metrics[p.Panel_ID]) || { kwh: 0, costRs: 0, peakKw: 0 };
+    const pm = (appData.panel_metrics && appData.panel_metrics[p.Panel_ID]) || { kwh: 0, costRs: 0 };
     return [
-      p.Panel_Name, getPanelState(p).state, `${p.Total_Power_kW} kW`,
-      `${pm.kwh} kWh`, `Rs. ${pm.costRs}`, p.Power_Factor, `${p.Motor_Amp} A`, `${p.VFD_Temp_C} C`
+      p.Panel_Name, p.Data_Quality === "GOOD" ? getPanelState(p).state : "SENSOR FAULT",
+      `${pm.kwh} kWh`, `Rs. ${pm.costRs}`, p.Power_Factor, `${Number(p.Motor_Run_Hours || 0).toFixed(1)}h`, `${p.VFD_Temp_C} C`
     ];
   });
   doc.autoTable({
-    startY: 51,
-    head: [["Panel", "Status", "Live kW", `${currentRange}h kWh`, `${currentRange}h Cost`, "PF", "Motor", "VFD Temp"]],
-    body: panelRows,
-    headStyles: { fillColor: [14, 165, 233] },
-    styles: { fontSize: 8.5 }
+    startY: 49,
+    head: [["Panel", "Status", `${currentRange}h kWh`, `${currentRange}h Cost`, "PF", "Run Hrs", "VFD Temp"]],
+    body: panelRows, headStyles: { fillColor: [14, 165, 233] }, styles: { fontSize: 8 }
   });
 
-  const alertRows = appData.alerts.slice(0, 10).map(a => [
-    new Date(a.Timestamp).toLocaleString("en-IN"),
-    a.Panel_ID, a.Category, a.Severity,
+  const cipRows = (appData.batch_cip_logs || []).slice(0, 6).map(l => [
+    new Date(l.Timestamp).toLocaleString("en-IN"), l.Panel_ID, l.Record_Type, l.Batch_Code, `${l.Duration_Min}m / ${l.Peak_Temp_C}C`, l.Status
+  ]);
+  doc.text("Batch Traceability, CIP Cycles & Preventive Maintenance Log", 14, doc.lastAutoTable.finalY + 9);
+  doc.autoTable({
+    startY: doc.lastAutoTable.finalY + 12,
+    head: [["Timestamp", "Panel", "Type", "Code", "Dur / Temp", "Status"]],
+    body: cipRows.length ? cipRows : [["-", "-", "No records yet", "-", "-", "-"]],
+    headStyles: { fillColor: [16, 185, 129] }, styles: { fontSize: 8 }
+  });
+
+  const alertRows = appData.alerts.slice(0, 8).map(a => [
+    new Date(a.Timestamp).toLocaleString("en-IN"), a.Panel_ID, a.Category,
+    a.Escalated_To_MD === "YES" ? "YES (MD)" : "Tier-1",
     a.Acknowledged_By ? `${a.Acknowledged_By} (${a.Ack_Note_Time || ""})` : "PENDING"
   ]);
-  doc.text("Predictive Health Alerts & Maintenance Audit Trail", 14, doc.lastAutoTable.finalY + 11);
+  doc.text("Predictive Health Alerts & Escalation Audit", 14, doc.lastAutoTable.finalY + 9);
   doc.autoTable({
-    startY: doc.lastAutoTable.finalY + 15,
-    head: [["Timestamp", "Panel", "Category", "Severity", "Acknowledgment Audit"]],
-    body: alertRows.length ? alertRows : [["-", "-", "No active alarms", "OK", "-"]],
-    headStyles: { fillColor: [30, 41, 59] },
-    styles: { fontSize: 8 }
+    startY: doc.lastAutoTable.finalY + 12,
+    head: [["Timestamp", "Panel", "Category", "Escalation", "Acknowledgment Audit"]],
+    body: alertRows.length ? alertRows : [["-", "-", "No alarms", "-", "-"]],
+    headStyles: { fillColor: [30, 41, 59] }, styles: { fontSize: 8 }
   });
 
-  doc.setFontSize(8);
-  doc.setTextColor(120, 120, 120);
-  doc.text("Generated automatically by Aryavarta CloudSCADA Lite | Preventive AMC & IIoT Support", 14, 286);
-  doc.save(`Aryavarta_${currentRange}h_Report_${appData.company.replace(/\s+/g, "_")}.pdf`);
+  doc.setFontSize(8); doc.setTextColor(120, 120, 120);
+  doc.text("Generated by Aryavarta CloudSCADA Lite v3.0 | Preventive AMC & IIoT Support", 14, 287);
+  doc.save(`Aryavarta_v3_Audit_${appData.company.replace(/\s+/g, "_")}.pdf`);
 }
 
 function callSupport() {
